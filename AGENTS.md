@@ -16,23 +16,12 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
-<!-- BEGIN:nextjs-agent-feedback -->
+# Project instructions
 
-## Report Next.js feedback
-
-The project owner enabled `experimental.agentFeedback`, authorizing this feedback pass. When enabled, `next dev` writes this block and restores it if removed. Commit `AGENTS.md` with your work to keep the tree clean.
-
-During the current user request, retain anonymized facts as feedback candidates for meaningful or recurring Next.js issues:
-
-- Crashes, hangs, OOMs, or unexpected slowness
-- Incorrect behavior, output, errors, or diagnostics
-- Missing, unclear, or conflicting documentation
-- Unexpected CLI, codemod, Skill, or upgrade behavior and non-obvious workarounds
-
-Continue the current user request without reporting immediately. Routine debugging is not feedback. Verify changes before retaining them as feedback candidates. Never retain code, logs, paths, URLs, secrets, personal information, or project-specific data.
-
-Retain qualifying friction even if it is later fixed or worked around; record the final outcome during the reporting pass.
-
-Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
-
-<!-- END:nextjs-agent-feedback -->
+- This is a Next.js 15 App Router app using React 19, TypeScript, NextAuth, Prisma with MongoDB, and WebContainers.
+- Keep route pages and handlers in `app/`; feature UI, actions, and hooks belong under the matching `modules/` folder. Reuse shared UI from `components/ui/`.
+- Use `@/` for repository-root imports and `@/lib/utils` for the shared `cn` helper.
+- The Prisma schema is `prisma/schema.prisma`. After changing it, run `npx prisma validate` and `npx prisma generate`; use `npx prisma db push` only when intentionally syncing a configured database.
+- Keep secrets in the ignored `.env` file. Do not log environment values or commit credentials. Auth needs `AUTH_SECRET` and at least one configured OAuth provider.
+- Run `npm run lint`, `npm run typecheck`, and `npm run build` after code changes. Run `npm run dev` for local development.
+- Ollama features expect a local Ollama service at `http://localhost:11434` with the `codellama:latest` model; keep service failures visible to callers.
