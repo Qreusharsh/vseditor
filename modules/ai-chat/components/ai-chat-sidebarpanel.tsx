@@ -659,7 +659,7 @@ export const AIChatSidePanel: React.FC<AIChatSidePanelProps> = ({
                   <p className="text-sm text-zinc-400 max-w-md mx-auto leading-relaxed mb-6">
                     Powered by Ollama (`{model}`).{" "}
                     {ollamaOnline === false
-                      ? "Ollama is currently offline — start it locally to chat."
+                      ? "AI backend is offline — connect a public OLLAMA_BASE_URL on Vercel (or run Ollama locally) to chat."
                       : "Share questions about your code, errors, or optimizations."}
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-w-lg mx-auto">

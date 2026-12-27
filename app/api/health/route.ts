@@ -51,6 +51,8 @@ export async function GET() {
       baseUrl: getOllamaBaseUrl(),
       defaultModel: getDefaultOllamaModel(),
       reachable: ollama.reachable,
+      configured: ollama.configured,
+      cloudEnv: ollama.cloudEnv,
       models: ollama.models,
       error: ollama.error,
     },

@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
 
 interface AISuggestionsState {
@@ -48,12 +48,44 @@ export const useAISuggestions = (): UseAISuggestionsReturn => {
   const isEnabledRef = useRef(true);
   const abortControllerRef = useRef<AbortController | null>(null);
   const offlineToastShownRef = useRef(false);
+  const offlineCooldownUntilRef = useRef(0);
+
+  // Check AI availability once on mount so we never spam offline endpoints on every keystroke
+  useEffect(() => {
+    let active = true;
+    fetch("/api/health", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.ollama) return;
+        if (data.ollama.reachable === false) {
+          isEnabledRef.current = false;
+          offlineCooldownUntilRef.current = Date.now() + 60_000;
+          setState((prev) => ({
+            ...prev,
+            isEnabled: false,
+            isLoading: false,
+            error: data.ollama.error || "Ollama AI is currently offline",
+          }));
+        }
+      })
+      .catch(() => {
+        // Ignore transient health check failure
+      });
+
+    return () => {
+      active = false;
+      requestIdRef.current += 1;
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+    };
+  }, []);
 
   const toggleEnabled = useCallback((value?: boolean) => {
     requestIdRef.current += 1;
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     offlineToastShownRef.current = false;
+    offlineCooldownUntilRef.current = 0;
 
     setState((prev) => {
       const nextEnabled = typeof value === "boolean" ? value : !prev.isEnabled;
@@ -72,6 +104,7 @@ export const useAISuggestions = (): UseAISuggestionsReturn => {
   const fetchSuggestion = useCallback(
     async (type: string, editor: any, fileName?: string) => {
       if (!isEnabledRef.current || !editor) return;
+      if (Date.now() < offlineCooldownUntilRef.current) return;
 
       const model = editor.getModel();
       const cursorPosition = editor.getPosition();
@@ -109,13 +142,18 @@ export const useAISuggestions = (): UseAISuggestionsReturn => {
           const errorMessage =
             payload?.error || `Completion API responded with HTTP ${response.status}`;
 
-          if (response.status === 503 && !offlineToastShownRef.current) {
-            offlineToastShownRef.current = true;
-            toast.warning(errorMessage, {
-              description:
-                payload?.message ||
-                "Start Ollama locally or disable AI inline completions from the AI menu.",
-            });
+          if (response.status === 503) {
+            offlineCooldownUntilRef.current = Date.now() + 60_000;
+            isEnabledRef.current = false;
+            setState((prev) => ({ ...prev, isEnabled: false }));
+            if (!offlineToastShownRef.current) {
+              offlineToastShownRef.current = true;
+              toast.warning(errorMessage, {
+                description:
+                  payload?.message ||
+                  "Inline AI completions paused while Ollama is offline. Re-enable from the AI menu once connected.",
+              });
+            }
           }
 
           throw new Error(errorMessage);

@@ -7,6 +7,7 @@ export default {
   secret: process.env.AUTH_SECRET,
   providers: [
     GitHub({
+      issuer: "https://github.com/login/oauth",
       clientId: process.env.AUTH_GITHUB_ID,
       clientSecret: process.env.AUTH_GITHUB_SECRET,
     }),

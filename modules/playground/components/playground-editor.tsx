@@ -420,10 +420,13 @@ export const PlaygroundEditor = ({
         suggestionTimeoutRef.current = null;
       }
 
-      const hasInsertedText = e.changes.some(
-        (change: { text: string }) => change.text.length > 0
+      const hasMeaningfulEdit = e.changes.some(
+        (change: { text: string }) =>
+          change.text.length > 0 &&
+          change.text.length <= 50 &&
+          change.text.trim().length > 0
       );
-      if (hasInsertedText) {
+      if (hasMeaningfulEdit) {
         suggestionTimeoutRef.current = setTimeout(() => {
           if (
             editorRef.current &&
@@ -436,7 +439,7 @@ export const PlaygroundEditor = ({
               activeFileNameRef.current
             );
           }
-        }, 150);
+        }, 450);
       }
     });
   };

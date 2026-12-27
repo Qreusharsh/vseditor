@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   getDefaultOllamaModel,
   getOllamaBaseUrl,
+  getOllamaOfflineMessage,
+  isCloudWithoutOllama,
   isOllamaConnectionError,
 } from "@/lib/ollama";
 import { currentUser } from "@/modules/auth/actions";
@@ -126,7 +128,27 @@ export async function POST(req: NextRequest) {
     typeof model === "string" && model.trim()
       ? model.trim()
       : getDefaultOllamaModel();
+  if (message.length > 20_000) {
+    return NextResponse.json(
+      { error: "Message is too long (max 20,000 characters)" },
+      { status: 413 }
+    );
+  }
+
   const baseUrl = getOllamaBaseUrl();
+
+  if (isCloudWithoutOllama()) {
+    return NextResponse.json(
+      {
+        error: "AI chat is not configured on this deployment",
+        code: "OLLAMA_NOT_CONFIGURED",
+        details: getOllamaOfflineMessage(baseUrl, selectedModel),
+        timestamp: new Date().toISOString(),
+      },
+      { status: 503 }
+    );
+  }
+
   const messages = buildMessages(message, validHistory, mode, sanitizedActiveFile);
 
   try {
@@ -137,7 +159,7 @@ export async function POST(req: NextRequest) {
         model: selectedModel,
         messages,
         stream: Boolean(stream),
-        keep_alive: "5m",
+        keep_alive: "10m",
         options: {
           temperature: 0.7,
           top_p: 0.9,
@@ -256,15 +278,20 @@ export async function POST(req: NextRequest) {
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
-    console.error("Chat API Error:", error);
     const offline = isOllamaConnectionError(error);
+    if (offline) {
+      console.warn(`Chat API skipped: Ollama unreachable at ${baseUrl}`);
+    } else {
+      console.error("Chat API Error:", error);
+    }
     return NextResponse.json(
       {
         error: offline
           ? `Ollama service is unreachable at ${baseUrl}`
           : "Failed to generate AI response",
+        code: offline ? "OLLAMA_UNREACHABLE" : "CHAT_FAILED",
         details: offline
-          ? `Start Ollama locally and ensure "${selectedModel}" is installed (e.g. ollama run ${selectedModel}).`
+          ? getOllamaOfflineMessage(baseUrl, selectedModel)
           : error instanceof Error
           ? error.message
           : "Unknown error",

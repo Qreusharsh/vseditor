@@ -2,6 +2,8 @@ import { type NextRequest, NextResponse } from "next/server";
 import {
   getDefaultOllamaModel,
   getOllamaBaseUrl,
+  getOllamaOfflineMessage,
+  isCloudWithoutOllama,
   isOllamaConnectionError,
 } from "@/lib/ollama";
 import { currentUser } from "@/modules/auth/actions";
@@ -62,8 +64,26 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (fileContent.length > 100_000) {
+    return NextResponse.json(
+      { error: "File is too large for inline completion" },
+      { status: 413 }
+    );
+  }
+
   const baseUrl = getOllamaBaseUrl();
   const model = getDefaultOllamaModel();
+
+  if (isCloudWithoutOllama()) {
+    return NextResponse.json(
+      {
+        error: "AI inline completions are not configured on this deployment",
+        code: "OLLAMA_NOT_CONFIGURED",
+        message: getOllamaOfflineMessage(baseUrl, model),
+      },
+      { status: 503 }
+    );
+  }
 
   try {
     const context = analyzeCodeContext(
@@ -75,15 +95,20 @@ export async function POST(request: NextRequest) {
     const prompt = buildPrompt(context, suggestionType);
     return await generateSuggestion(prompt, baseUrl, model);
   } catch (error: unknown) {
-    console.error("Code completion error:", error);
     const offline = isOllamaConnectionError(error);
+    if (offline) {
+      console.warn(`Code completion skipped: Ollama unreachable at ${baseUrl}`);
+    } else {
+      console.error("Code completion error:", error);
+    }
     return NextResponse.json(
       {
         error: offline
           ? `Ollama service is unreachable at ${baseUrl}`
           : "Failed to generate code suggestion",
+        code: offline ? "OLLAMA_UNREACHABLE" : "COMPLETION_FAILED",
         message: offline
-          ? `Start Ollama locally and ensure "${model}" is installed (e.g. ollama run ${model}).`
+          ? getOllamaOfflineMessage(baseUrl, model)
           : error instanceof Error
           ? error.message
           : "Unknown error",
@@ -168,14 +193,15 @@ async function generateSuggestion(
       model,
       prompt,
       stream: true,
-      keep_alive: "5m",
+      keep_alive: "10m",
       options: {
         temperature: 0.2,
-        num_ctx: 1024,
-        num_predict: 96,
+        num_ctx: 512,
+        num_predict: 48,
+        stop: ["\n\n", "```"],
       },
     }),
-    signal: AbortSignal.timeout(45000),
+    signal: AbortSignal.timeout(15000),
   });
 
   if (!response.ok) {

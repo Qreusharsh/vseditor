@@ -30,6 +30,8 @@ interface HealthResponse {
     defaultModel: string;
     reachable: boolean;
     models: string[];
+    configured?: boolean;
+    cloudEnv?: boolean;
     error?: string;
   };
   auth: {
@@ -193,9 +195,20 @@ export default function SettingsPanel({ user }: SettingsPanelProps) {
               )}
               {health && !health.ollama.reachable && (
                 <p className="text-xs text-muted-foreground">
-                  Start Ollama locally and run{" "}
-                  <code>ollama run {health.ollama.defaultModel}</code> to enable
-                  inline completions and AI chat.
+                  {health.ollama.cloudEnv && health.ollama.configured === false ? (
+                    <>
+                      This deployment runs on Vercel, which cannot reach{" "}
+                      <code>localhost</code>. Set <code>OLLAMA_BASE_URL</code> in
+                      Vercel Environment Variables to a publicly reachable Ollama
+                      endpoint (e.g. Cloudflare Tunnel or hosted Ollama server).
+                    </>
+                  ) : (
+                    <>
+                      Start Ollama and run{" "}
+                      <code>ollama run {health.ollama.defaultModel}</code> to
+                      enable inline completions and AI chat.
+                    </>
+                  )}
                 </p>
               )}
             </div>
