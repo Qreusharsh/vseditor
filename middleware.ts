@@ -11,6 +11,8 @@ import authConfig from "./auth.config";
 
 const { auth } = NextAuth(authConfig);
 
+const PUBLIC_FILE_RE = /\.[a-zA-Z0-9]+$/;
+
 const authMiddleware = auth((req) => {
   const { nextUrl } = req;
   const isLoggedIn = Boolean(req.auth);
@@ -44,15 +46,24 @@ const authMiddleware = auth((req) => {
 
 export default function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (pathname.startsWith(apiAuthPrefix) || pathname === "/api/health") {
+  if (
+    pathname.startsWith(apiAuthPrefix) ||
+    pathname === "/api/health" ||
+    pathname.startsWith("/_next/") ||
+    PUBLIC_FILE_RE.test(pathname)
+  ) {
     return NextResponse.next();
   }
-  return (authMiddleware as unknown as (request: NextRequest) => Promise<Response | void>)(req);
+  return (
+    authMiddleware as unknown as (
+      request: NextRequest
+    ) => Promise<Response | void>
+  )(req);
 }
 
 export const config = {
   matcher: [
-    "/((?!api/auth|api/health|_next/static|_next/image|favicon.ico|.*\.[\w]+$).*)",
+    "/((?!api/auth|api/health|_next/static|_next/image|favicon\\.ico|.*\\.[a-zA-Z0-9]+$).*)",
     "/",
   ],
 };
