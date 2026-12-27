@@ -1,5 +1,5 @@
 import NextAuth from "next-auth";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
 import {
   DEFAULT_LOGIN_REDIRECT,
@@ -11,23 +11,22 @@ import authConfig from "./auth.config";
 
 const { auth } = NextAuth(authConfig);
 
-export default auth((req) => {
+const authMiddleware = auth((req) => {
   const { nextUrl } = req;
   const isLoggedIn = Boolean(req.auth);
   const isApiRoute = nextUrl.pathname.startsWith("/api/");
-  const isApiAuthRoute = nextUrl.pathname.startsWith(apiAuthPrefix);
   const isPublicRoute = publicRoutes.includes(nextUrl.pathname);
   const isAuthRoute = authRoutes.includes(nextUrl.pathname);
 
-  if (isApiAuthRoute || isPublicRoute) {
-    return null;
+  if (isPublicRoute) {
+    return NextResponse.next();
   }
 
   if (isAuthRoute) {
     if (isLoggedIn) {
-      return Response.redirect(new URL(DEFAULT_LOGIN_REDIRECT, nextUrl));
+      return NextResponse.redirect(new URL(DEFAULT_LOGIN_REDIRECT, nextUrl));
     }
-    return null;
+    return NextResponse.next();
   }
 
   if (!isLoggedIn) {
@@ -37,12 +36,23 @@ export default auth((req) => {
         { status: 401 }
       );
     }
-    return Response.redirect(new URL("/auth/sign-in", nextUrl));
+    return NextResponse.redirect(new URL("/auth/sign-in", nextUrl));
   }
 
-  return null;
+  return NextResponse.next();
 });
 
+export default function middleware(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  if (pathname.startsWith(apiAuthPrefix) || pathname === "/api/health") {
+    return NextResponse.next();
+  }
+  return (authMiddleware as unknown as (request: NextRequest) => Promise<Response | void>)(req);
+}
+
 export const config = {
-  matcher: ["/((?!.+\\.[\\w]+$|_next).*)", "/", "/(api|trpc)(.*)"],
+  matcher: [
+    "/((?!api/auth|api/health|_next/static|_next/image|favicon.ico|.*\.[\w]+$).*)",
+    "/",
+  ],
 };
